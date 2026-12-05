@@ -251,6 +251,26 @@ def test_conductor_task_error_with_auto_retry(celery_app, celery_worker, task_po
     assert list(body.keys()) == ["workflowInstanceId", "taskId", "workerId", "status", "outputData"]
 
 
+def test_conductor_task_poll_returns_none(celery_app, celery_worker, responses):
+    """When poll_task returns None (no task available), before_start must not raise."""
+    worker_id = socket.gethostname()
+    my_task_name = "celery_test_task_none"
+
+    responses.get(
+        f"https://localhost:8080/api/tasks/poll/{my_task_name}?workerid={worker_id}",
+        body="null",
+    )
+
+    @celery_app.task(base=ConductorTask, name=my_task_name)
+    def noop(x, y):
+        return {"total": x * y}
+
+    celery_worker.reload()
+    result = noop.apply([2, 3])
+    # __call__ returns None when no conductor task was polled
+    assert result.result is None
+
+
 def test_conductor_task_error_without_auto_retry(celery_app, celery_worker, task_poll_response, responses):
     worker_id = socket.gethostname()
     my_task_name = "celery_test_task"

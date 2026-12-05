@@ -54,6 +54,9 @@ class ConductorTask(Task):
             self.request.headers = {}
         if "conductor" not in self.request.headers:
             conductor_task = self.runner.poll_task()
+            if conductor_task is None:
+                logger.debug("Task %s[%s]: poll returned no task, skipping.", self.name, task_id)
+                return
             if conductor_task.task_id:
                 task_kwargs, carrier = split_trace_context(conductor_task.input_data)
                 self.request.headers["conductor"] = asdict(
@@ -145,6 +148,7 @@ class ConductorTask(Task):
         A task can be called like a regular function. But use conductor args and kwargs
         """
         if "conductor" not in self.request.headers:
+            logger.debug("Task %s: no Conductor context, skipping execution.", self.name)
             return
 
         return self.run(**self.request.kwargs)
